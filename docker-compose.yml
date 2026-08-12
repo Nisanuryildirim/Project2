@@ -1,0 +1,70 @@
+services:
+  mongo:
+    image: mongo:8
+    container_name: supply-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - supply-mongo-data:/data/db
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: supply-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  product-service:
+    build:
+      context: ./product-service
+    container_name: supply-product-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_MONGODB_URI: mongodb://mongo:27017/supplydb
+    depends_on:
+      - mongo
+
+  inventory-service:
+    build:
+      context: ./inventory-service/inventory-service
+    container_name: supply-inventory-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_MONGODB_URI: mongodb://mongo:27017/supplydb
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+    depends_on:
+      - mongo
+      - rabbitmq
+
+  notification-service:
+    build:
+      context: ./notification-service
+    container_name: supply-notification-service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_MONGODB_URI: mongodb://mongo:27017/supplydb
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+    depends_on:
+      - mongo
+      - rabbitmq
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: supply-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - product-service
+      - inventory-service
+      - notification-service
+
+volumes:
+  supply-mongo-data:
